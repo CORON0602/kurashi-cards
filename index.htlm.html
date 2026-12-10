@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>くらしの目標カード</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#173632;background:#f6f5ed;line-height:1.55}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#143e38;color:#fff}
+header div,main{max-width:1100px;margin:auto;padding:20px clamp(16px,4vw,40px)}
+header div{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0} h1{font-size:clamp(19px,4vw,26px)} h2{font-size:clamp(25px,5vw,40px);line-height:1.25}
+button{font:inherit;cursor:pointer;border:1px solid #76908a;border-radius:12px;background:white;color:#173632;min-height:48px;padding:8px 16px;font-weight:650;touch-action:manipulation}
+button:focus-visible{outline:3px solid #a84d13;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:#176051;color:white;border-color:#176051}
+header button{background:transparent;color:white;border-color:#9abbb2}
+.intro{padding:18px 0 22px}.intro p{margin-top:8px;color:#43615a}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.filters [aria-pressed=true]{background:#173e37;color:white;border-color:#173e37}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px}
+.card{position:relative;display:grid;justify-items:center;align-content:center;gap:9px;min-height:132px;font-size:18px;padding:12px 10px;text-align:center}
+.card[aria-pressed=true]{background:#d9efe5;border-color:#176051;box-shadow:inset 0 0 0 2px #176051}
+.icon{background:#f1eadb;border-radius:18px;padding:4px 12px;font-size:33px;line-height:1.45}
+.check{position:absolute;top:5px;right:9px;color:#176051}
+.actions{position:sticky;bottom:0;background:#f6f5ed;border-top:1px solid #b6c6bf;margin-top:22px;padding:12px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.actions div{display:flex;flex-wrap:wrap;gap:8px}
+.review{display:grid;gap:14px}
+.review article,.questions{background:white;border:1px solid #b6c6bf;border-radius:16px;padding:16px}
+.review article{display:grid;gap:10px}
+.review h3{display:flex;align-items:center;gap:12px;margin:0;font-size:19px}
+.review ul{margin:0;padding-inline-start:1.5em}
+.priority{margin:0 0 16px}
+.priority-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rank{color:#176051;font-size:16px}
+.review h3{flex-wrap:wrap}
+.record-field{display:grid;gap:4px;font-weight:650}
+textarea{width:100%;min-height:84px;resize:vertical;padding:10px;border:1px solid #76908a;border-radius:10px;font:inherit;font-weight:400;color:#173632;background:#fff}
+textarea:focus-visible{outline:3px solid #a84d13;outline-offset:2px}
+.questions textarea{margin-top:8px}
+#copy-status{margin-top:8px}
+.questions{margin-top:18px}.questions p{margin-top:8px}
+dialog{max-width:min(420px,calc(100% - 28px));border:1px solid #76908a;border-radius:16px;padding:22px;color:#173632}
+dialog::backdrop{background:#102e29aa}
+dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><h1>くらしの目標カード</h1><button id="end" type="button" disabled>面談を終了</button></div></header>
+<main>
+<section id="choose" aria-labelledby="choose-title">
+<div class="intro"><h2 id="choose-title" tabindex="-1">やりたいことを選ぶ</h2><p>退院後にやってみたいことや、またやりたいことを選んでください。</p></div>
+<div class="filters" id="filters" role="group" aria-label="生活行為の分類"></div>
+<div class="grid" id="cards"></div>
+<div class="actions"><strong id="count" role="status"></strong><div><button id="other" type="button" aria-pressed="false">ほかに話したいこと</button><button id="review-button" type="button" class="primary" disabled>選んだことを話し合う</button></div></div>
+</section>
+<section id="discuss" aria-labelledby="discuss-title" hidden>
+<div class="intro"><h2 id="discuss-title" tabindex="-1">選んだことを話し合う</h2><p>いちばんやりたいことから、どんな場面でやりたいかを話しましょう。</p></div>
+<div class="questions priority">
+<p>優先順位を決める場合は、まず取り組みたい順に並べてから「この順で確定」を押してください。</p>
+<div class="priority-actions"><button id="confirm-order" type="button">この順で確定</button><button id="clear-order" type="button" disabled>順位を未設定に戻す</button></div>
+<p id="order-status" role="status"></p>
+</div>
+<div class="review" id="review"></div>
+<div class="questions">
+<label for="record-text"><strong>院内記録への転記用</strong></label>
+<p>選択中のカードのうち、入力した内容がある項目をまとめます。必要に応じて院内記録へ転記してください。</p>
+<textarea id="record-text" rows="6" readonly placeholder="入力した内容がここに表示されます。"></textarea>
+<button id="copy" type="button" disabled>記録をコピー</button>
+<p id="copy-status" role="status"></p>
+</div>
+<div class="actions"><button id="back" type="button">カード選択に戻る</button></div>
+</section>
+</main>
+<dialog id="confirm" aria-labelledby="confirm-title">
+<strong id="confirm-title">面談を終了しますか？</strong>
+<p>選んだカードと入力した記録を消去し、最初の画面に戻ります。必要な記録は先に転記してください。</p>
+<form method="dialog"><button value="cancel" autofocus>戻る</button><button class="primary" value="reset">消去して終了</button></form>
+</dialog>
+<script>
+"use strict";
+const categories = {
+  "身の回り": [["🍚","食事をする",["どんな食事を、誰と楽しみたいですか？","食べるときに、ご自分でできるようになりたいことは何ですか？"]],["🛁","お風呂に入る",["自宅のお風呂では、シャワーと浴槽のどちらを使いたいですか？","体を洗う、浴槽に入るなど、どの動作をご自分で行いたいですか？"]],["👕","着替える",["どんな服を自分で着られるようになりたいですか？","袖を通す、ボタンを留めるなど、どこから練習したいですか？"]],["🚽","トイレに行く",["自宅では、昼と夜のどちらのトイレが気になりますか？","トイレまでの移動、衣服の上げ下ろし、後始末のうち、どこが気になりますか？"]],["🪥","身だしなみを整える",["歯磨き、整髪、ひげそりなど、また自分で行いたいことは何ですか？","自宅のどこで、どんな道具を使って行いたいですか？"]]],
+  "家のこと": [["🍳","料理をする",["まず何を作って、誰と食べたいですか？","材料を切る、調理する、盛り付けるなど、どこを担当したいですか？"]],["🧺","洗濯をする",["洗濯機を使う、干す、たたむのうち、どれを自分で行いたいですか？","洗濯物はどこに干したいですか？"]],["🧹","掃除をする",["家のどの場所を、まず自分で掃除したいですか？","掃除機、ほうき、拭き掃除など、普段はどうやっていましたか？"]],["🛒","買い物に行く",["どのお店に、何を買いに行きたいですか？","店までの移動、棚から取る、支払い、荷物を持ち帰るうち、どこが気になりますか？"]],["🐕","ペットの世話をする",["どんなペットのお世話を、また担当したいですか？","餌やり、散歩、掃除のうち、どれから再開したいですか？"]]],
+  "外出・移動": [["🚶","近所を散歩する",["家の近くで、どこまで歩いて行きたいですか？","一人で歩きたいですか、それとも誰かと一緒がよいですか？"]],["🚌","バスや電車に乗る",["どの駅や停留所から、どこへ行きたいですか？","駅までの移動、乗り降り、乗り換えのうち、どこが気になりますか？"]],["🚗","車で出かける",["車でまずどこへ行きたいですか？","車への乗り降りや、乗っている間の姿勢で気になることはありますか？"]],["🏥","通院する",["退院後は、どの病院や診療所へ通う予定ですか？","移動、受付、診察での説明など、どこを自分で行いたいですか？"]],["🧳","旅行に行く",["どこへ、誰と旅行に行きたいですか？","移動手段や宿泊先で、事前に確認しておきたいことはありますか？"]]],
+  "趣味": [["🪴","花や野菜を育てる",["何を育てたいですか？ 庭やベランダなど、どこで行いたいですか？","水やり、植え替え、収穫のうち、どれから始めたいですか？"]],["📖","本や新聞を読む",["何を、どんな場所で読みたいですか？","文字の大きさ、本の持ち方、ページのめくり方で気になることはありますか？"]],["🎵","音楽を楽しむ",["どんな曲を、どんなときに楽しみたいですか？","聴く、歌う、演奏するなど、どんな楽しみ方をしたいですか？"]],["🧶","手芸や工作をする",["どんな作品を作ってみたいですか？","使いたい材料や道具は何ですか？ どの作業から始めたいですか？"]],["🎣","釣りに行く",["どこへ、誰と釣りに行きたいですか？","道具の準備、仕掛け作り、竿を操作するうち、どれを自分で行いたいですか？"]],["🏃","運動を楽しむ",["また取り組みたい運動は何ですか？","どこで、誰と、どのくらいの時間から始めたいですか？"]]],
+  "人とのつながり・役割": [["🍵","友人と会う",["まず誰に会って、何をして過ごしたいですか？","どこで会うと過ごしやすそうですか？"]],["👪","家族と過ごす",["ご家族の誰と、何をして過ごしたいですか？","一緒に食事をする、話す、出かけるなど、まず何をしたいですか？"]],["🏘️","地域の集まりに出る",["どの集まりに、また参加したいですか？","その場でどんなふうに過ごしたり、どんな役割を担ったりしたいですか？"]],["💼","仕事をする",["どんな仕事や作業に戻りたいですか？","一日の仕事の中で、まずどの作業から取り組みたいですか？"]],["🤝","家族の手助けをする",["ご家族のために、どんなことをまた担当したいですか？","その役割のうち、まずどの部分から始めたいですか？"]]]
+};
+const activities = Object.entries(categories).flatMap(([category, entries]) =>
+  entries.map(([icon, label, questions]) => ({category, icon, label, questions}))
+);
+const byId = id => document.getElementById(id);
+const selected = new Set();
+const records = new Map();
+const otherActivity = {
+  icon: "💬",
+  label: "ほかに話したいこと",
+  questions: ["カードにないことで、退院後にやりたいことはありますか？", "そのことを、どんな場面でできるようになりたいですか？"]
+};
+const recordFields = [
+  ["notes", "話し合った内容"],
+  ["goal", "合意した目標"]
+];
+let category = "すべて";
+let hasOther = false;
+let order = [];
+let orderConfirmed = false;
+let orderChanged = false;
+const confirmEnd = byId("confirm");
+
+function displayStatus() {
+  const total = selected.size + Number(hasOther);
+  byId("count").textContent = selected.size + "枚を選択中" + (hasOther ? " ＋ 自由に話す" : "");
+  byId("other").setAttribute("aria-pressed", String(hasOther));
+  byId("review-button").disabled = total === 0;
+  byId("end").disabled = total === 0 && records.size === 0;
+}
+function renderCards() {
+  for (const button of byId("filters").children) {
+    button.setAttribute("aria-pressed", String(button.textContent === category));
+  }
+  byId("cards").replaceChildren();
+  for (const activity of activities) {
+    if (category !== "すべて" && activity.category !== category) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "card";
+    const label = document.createElement("span");
+    label.textContent = activity.label;
+    const check = document.createElement("span");
+    check.className = "check";
+    check.setAttribute("aria-hidden", "true");
+    check.textContent = "✓";
+    function updateCard() {
+      const checked = selected.has(activity);
+      button.setAttribute("aria-pressed", String(checked));
+      check.hidden = !checked;
+    }
+    button.append(makeIcon(activity.icon), label, check);
+    button.addEventListener("click", () => {
+      if (selected.has(activity)) selected.delete(activity);
+      else selected.add(activity);
+      updateCard();
+      orderConfirmed = false;
+      displayStatus();
+    });
+    updateCard();
+    byId("cards").append(button);
+  }
+}
+function makeIcon(symbol) {
+  const icon = document.createElement("span");
+  icon.className = "icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = symbol;
+  return icon;
+}
+function showDiscussion(show) {
+  byId("choose").hidden = show;
+  byId("discuss").hidden = !show;
+  byId(show ? "discuss-title" : "choose-title").focus();
+  window.scrollTo(0, 0);
+}
+function updateRecordText() {
+  const blocks = [];
+  for (const [index, activity] of order.entries()) {
+    const record = records.get(activity);
+    if (!record && !orderConfirmed) continue;
+    const lines = recordFields
+      .filter(([key]) => record?.[key].trim())
+      .map(([key, label]) => label + "：" + record[key].trim());
+    const title = orderConfirmed ? (index + 1) + "位 " + activity.label : activity.label;
+    if (lines.length || orderConfirmed) blocks.push([title, ...lines].join("\n"));
+  }
+  byId("record-text").value = blocks.join("\n\n");
+  byId("copy").disabled = blocks.length === 0;
+  byId("copy-status").textContent = "";
+}
+function renderDiscussion() {
+  byId("review").replaceChildren();
+  for (const [index, activity] of order.entries()) appendReview(activity, index);
+  byId("confirm-order").disabled = order.length < 2 || orderConfirmed;
+  byId("clear-order").disabled = !orderConfirmed;
+  const status = byId("order-status");
+  if (order.length < 2) status.textContent = "2項目以上選ぶと優先順位をつけられます。";
+  else if (orderConfirmed) status.textContent = "優先順位を確定しました。";
+  else if (orderChanged) status.textContent = "並び順を変更しました。優先順位は未確定です。";
+  else status.textContent = "優先順位は未設定です。";
+  updateRecordText();
+}
+function makeMoveButton(activity, index, offset) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = offset < 0 ? "上へ" : "下へ";
+  button.setAttribute("aria-label", activity.label + "を" + button.textContent + "移動");
+  const nextIndex = index + offset;
+  button.disabled = nextIndex < 0 || nextIndex >= order.length;
+  button.addEventListener("click", () => {
+    [order[index], order[nextIndex]] = [order[nextIndex], order[index]];
+    orderConfirmed = false;
+    orderChanged = true;
+    renderDiscussion();
+    const buttons = byId("review").children[nextIndex].querySelectorAll("button");
+    const movedButton = buttons[offset < 0 ? 0 : 1];
+    (movedButton.disabled ? buttons[offset < 0 ? 1 : 0] : movedButton).focus();
+  });
+  return button;
+}
+function appendReview(activity, index) {
+  const {icon, label, questions} = activity;
+  const row = document.createElement("article");
+  const heading = document.createElement("h3");
+  heading.append(makeIcon(icon), document.createTextNode(label));
+  if (orderConfirmed) {
+    const rank = document.createElement("span");
+    rank.className = "rank";
+    rank.textContent = (index + 1) + "位";
+    heading.append(rank);
+  }
+  const list = document.createElement("ul");
+  for (const question of questions) {
+    const item = document.createElement("li");
+    item.textContent = question;
+    list.append(item);
+  }
+  row.append(heading, list);
+  if (order.length > 1) {
+    const controls = document.createElement("div");
+    controls.className = "priority-actions";
+    controls.append(makeMoveButton(activity, index, -1), makeMoveButton(activity, index, 1));
+    row.append(controls);
+  }
+  const record = records.get(activity) ?? {notes: "", goal: ""};
+  for (const [key, fieldLabel] of recordFields) {
+    const field = document.createElement("label");
+    field.className = "record-field";
+    const input = document.createElement("textarea");
+    input.rows = 2;
+    input.value = record[key];
+    input.setAttribute("aria-label", label + "の" + fieldLabel);
+    input.addEventListener("input", () => {
+      record[key] = input.value;
+      if (record.notes.trim() || record.goal.trim()) records.set(activity, record);
+      else records.delete(activity);
+      updateRecordText();
+    });
+    field.append(document.createTextNode(fieldLabel), input);
+    row.append(field);
+  }
+  byId("review").append(row);
+}
+for (const name of ["すべて", ...Object.keys(categories)]) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.addEventListener("click", () => {
+    category = name;
+    renderCards();
+  });
+  byId("filters").append(button);
+}
+byId("other").addEventListener("click", () => {
+  hasOther = !hasOther;
+  orderConfirmed = false;
+  displayStatus();
+});
+byId("review-button").addEventListener("click", () => {
+  const reviewed = hasOther ? [...selected, otherActivity] : [...selected];
+  order = order.filter(activity => reviewed.includes(activity));
+  order.push(...reviewed.filter(activity => !order.includes(activity)));
+  renderDiscussion();
+  showDiscussion(true);
+});
+byId("confirm-order").addEventListener("click", () => {
+  orderConfirmed = true;
+  renderDiscussion();
+  byId("clear-order").focus();
+});
+byId("clear-order").addEventListener("click", () => {
+  orderConfirmed = false;
+  orderChanged = false;
+  renderDiscussion();
+  byId("confirm-order").focus();
+});
+byId("copy").addEventListener("click", async () => {
+  const output = byId("record-text");
+  if (!output.value) return;
+  try {
+    await navigator.clipboard.writeText(output.value);
+    if (!byId("discuss").hidden && output.value) {
+      byId("copy-status").textContent = "記録をコピーしました。";
+    }
+  } catch {
+    if (byId("discuss").hidden || !output.value) return;
+    output.focus();
+    output.select();
+    byId("copy-status").textContent = "転記用の文章を選択しました。端末のコピー操作を使ってください。";
+  }
+});
+byId("back").addEventListener("click", () => {
+  byId("review").replaceChildren();
+  showDiscussion(false);
+});
+byId("end").addEventListener("click", () => {
+  confirmEnd.returnValue = "cancel";
+  confirmEnd.showModal();
+});
+confirmEnd.addEventListener("close", () => {
+  if (confirmEnd.returnValue !== "reset") return;
+  selected.clear();
+  records.clear();
+  order = [];
+  orderConfirmed = false;
+  orderChanged = false;
+  hasOther = false;
+  category = "すべて";
+  byId("review").replaceChildren();
+  displayStatus();
+  updateRecordText();
+  renderCards();
+  showDiscussion(false);
+});
+renderCards();
+displayStatus();
+</script>
+</body>
+</html>
