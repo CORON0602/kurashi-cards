@@ -54,17 +54,18 @@ dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-
 .ratings-overview{margin:0 0 16px}
 .ratings-overview h3{margin:0}
 .ratings-overview ul{list-style:none;padding:0;margin:8px 0 0}
-.ratings-overview li{display:grid;gap:8px;grid-template-columns:minmax(9em,1fr) repeat(2,minmax(7em,1fr));padding:8px 0;border-top:1px solid #b6c6bf;align-items:center}
-.rating-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ratings-overview li{display:grid;gap:8px;grid-template-columns:minmax(9em,1fr) repeat(3,minmax(7em,1fr));padding:8px 0;border-top:1px solid #b6c6bf;align-items:center}
+.rating-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rating-inputs label{display:grid;gap:4px;font-weight:650}
 .rating-inputs small{font-weight:400}
 .rating-inputs select{min-height:44px;width:100%;font:inherit;color:inherit;background:white;border:1px solid #76908a;border-radius:8px;padding:4px}
 .rating-display{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .rating-meter{display:inline-flex;gap:3px}
-.rating-meter i{width:10px;height:12px;border:1px solid #827e72;border-radius:2px;background:#fff}
+.rating-meter i{width:8px;height:12px;border:1px solid #827e72;border-radius:2px;background:#fff}
 .rating-importance .filled{background:#176051;border-color:#176051}
-.rating-urgency .filled{background:#a84d13;border-color:#a84d13}
-@media(max-width:560px){.ratings-overview li{grid-template-columns:repeat(2,minmax(0,1fr))}.ratings-overview li strong{grid-column:1/-1}}
+.rating-satisfaction .filled{background:#a84d13;border-color:#a84d13}
+.rating-performance .filled{background:#3658a0;border-color:#3658a0}
+@media(max-width:700px){.rating-inputs,.ratings-overview li{grid-template-columns:1fr}.rating-display{justify-content:space-between}.ratings-overview li strong{grid-column:1/-1}}
 
 .record-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 </style>
@@ -86,14 +87,14 @@ dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-
 <p id="order-status" role="status"></p>
 </div>
 <section class="questions ratings-overview" aria-labelledby="ratings-title">
-<h3 id="ratings-title">重要度・緊急度の一覧</h3>
-<p>カードごとに、本人にとっての大切さと、いつ頃取り組みたいかを話し合って設定できます。</p>
+<h3 id="ratings-title">重要度・満足度・実行度の一覧</h3>
+<p>ご本人の感じ方を、各カードで1〜10点から選びます。未評価の項目は空欄のままにできます。</p>
 <ul id="ratings-overview"></ul>
 </section>
 <div class="review" id="review"></div>
 <div class="questions">
 <label for="record-text"><strong>院内記録への転記用</strong></label>
-<p>選択中のカードの順位、重要度・緊急度、入力した内容をまとめます。必要に応じて院内記録へ転記してください。</p>
+<p>選択中のカードの順位、重要度・満足度・実行度、入力した内容をまとめます。必要に応じて院内記録へ転記してください。</p>
 <textarea id="record-text" rows="6" readonly placeholder="入力した内容がここに表示されます。"></textarea>
 <div class="record-actions">
 <button id="copy" type="button" disabled>記録をコピー</button>
@@ -552,9 +553,11 @@ const otherActivity = {
   label: "ほかに話したいこと",
   questions: ["カードにないことで、退院後にやりたいことはありますか？", "そのことを、どんな場面でできるようになりたいですか？"]
 };
+const scoreOptions = ["未評価", ...Array.from({length: 10}, (_, i) => (i + 1) + "点")];
 const ratingFields = [
-  {key: "importance", label: "重要度", hint: "本人にとってどれくらい大切か", options: ["未設定", "低い", "ふつう", "高い"]},
-  {key: "urgency", label: "緊急度", hint: "いつ頃取り組みたいか", options: ["未設定", "後でもよい", "近いうち", "早めに"]}
+  {key: "importance", label: "重要度", hint: "1＝大切でない　10＝とても大切", color: "#176051"},
+  {key: "satisfaction", label: "満足度", hint: "1＝全く満足していない　10＝とても満足", color: "#a84d13"},
+  {key: "performance", label: "実行度", hint: "1＝全くできない　10＝とてもうまくできる", color: "#3658a0"}
 ];
 const recordFields = [
   ["notes", "話し合った内容"],
@@ -629,17 +632,18 @@ function getRecordEntries() {
     const lines = recordFields
       .filter(([key]) => record?.[key].trim())
       .map(([key, label]) => label + "：" + record[key].trim());
-    for (const {key, label, options} of ratingFields) {
-      if (record?.[key]) lines.push(label + "：" + options[record[key]]);
-    }
+    const scores = ratingFields.map(({key}) => record?.[key] ?? 0);
     const title = orderConfirmed ? (index + 1) + "位 " + activity.label : activity.label;
-    if (lines.length || orderConfirmed) entries.push({title, lines});
+    if (lines.length || scores.some(Boolean) || orderConfirmed) entries.push({title, lines, scores});
   }
   return entries;
 }
 function updateRecordText() {
   const entries = getRecordEntries();
-  byId("record-text").value = entries.map(({title, lines}) => [title, ...lines].join("\n")).join("\n\n");
+  byId("record-text").value = entries.map(({title, lines, scores}) => {
+    const ratings = ratingFields.map(({label}, index) => label + "：" + scoreOptions[scores[index]]);
+    return [title, ...ratings, ...lines].join("\n");
+  }).join("\n\n");
   byId("copy").disabled = entries.length === 0;
   byId("create-pdf").disabled = entries.length === 0;
   byId("copy-status").textContent = "";
@@ -652,15 +656,15 @@ function renderRatingsOverview() {
     const title = document.createElement("strong");
     title.textContent = (orderConfirmed ? (index + 1) + "位 " : "") + activity.label;
     item.append(title);
-    for (const {key, label, options} of ratingFields) {
+    for (const {key, label} of ratingFields) {
       const level = records.get(activity)?.[key] ?? 0;
       const display = document.createElement("span");
       display.className = "rating-display rating-" + key;
-      display.textContent = label + " " + options[level];
+      display.textContent = label + " " + scoreOptions[level];
       const bar = document.createElement("span");
       bar.className = "rating-meter";
       bar.setAttribute("aria-hidden", "true");
-      for (let step = 1; step <= 3; step++) {
+      for (let step = 1; step <= 10; step++) {
         const segment = document.createElement("i");
         if (step <= level) segment.className = "filled";
         bar.append(segment);
@@ -726,21 +730,21 @@ function appendReview(activity, index) {
     controls.append(makeMoveButton(activity, index, -1), makeMoveButton(activity, index, 1));
     row.append(controls);
   }
-  const record = records.get(activity) ?? {notes: "", goal: "", importance: 0, urgency: 0};
+  const record = records.get(activity) ?? {notes: "", goal: "", importance: 0, satisfaction: 0, performance: 0};
   function saveRecord() {
-    if (record.notes.trim() || record.goal.trim() || record.importance || record.urgency) records.set(activity, record);
+    if (record.notes.trim() || record.goal.trim() || ratingFields.some(({key}) => record[key])) records.set(activity, record);
     else records.delete(activity);
     updateRecordText();
   }
   const ratings = document.createElement("div");
   ratings.className = "rating-inputs";
-  for (const {key, label: fieldLabel, hint, options} of ratingFields) {
+  for (const {key, label: fieldLabel, hint} of ratingFields) {
     const field = document.createElement("label");
     const description = document.createElement("small");
     description.textContent = hint;
     const select = document.createElement("select");
     select.setAttribute("aria-label", label + "の" + fieldLabel + "（" + hint + "）");
-    options.forEach((option, level) => {
+    scoreOptions.forEach((option, level) => {
       const choice = document.createElement("option");
       choice.value = String(level);
       choice.textContent = option;
@@ -852,12 +856,26 @@ function makePdf(entries) {
     }
   }
   beginPage();
-  for (const {title, lines} of entries) {
-    if (y > 1460) {
+  for (const {title, lines, scores} of entries) {
+    if (y > 1300) {
       finishPage();
       beginPage();
     }
     write(title, 31, true);
+    font(25, true);
+    ratingFields.forEach(({label, color}, index) => {
+      const score = scores[index];
+      ctx.fillStyle = "#173632";
+      ctx.fillText(label, 84, y);
+      ctx.fillText(score ? score + " / 10" : "未評価", 950, y);
+      for (let step = 0; step < 10; step++) {
+        ctx.fillStyle = step < score ? color : "#e1e6e5";
+        ctx.fillRect(235 + step * 68, y - 21, 62, 23);
+      }
+      y += 42;
+    });
+    ctx.fillStyle = "#173632";
+    y += 8;
     for (const line of lines) write(line, 26);
     y += 24;
   }
