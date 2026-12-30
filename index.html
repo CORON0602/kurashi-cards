@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'self'; manifest-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta name="app-build" content="kurashi-7-1">
+<meta name="theme-color" content="#143e38">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="目標カード">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <title>くらしの目標カード</title>
 <style>
 :root{font-family:system-ui,sans-serif;color:#173632;background:#f6f5ed;line-height:1.55}
@@ -54,30 +60,93 @@ dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-
 .ratings-overview{margin:0 0 16px}
 .ratings-overview h3{margin:0}
 .ratings-overview ul{list-style:none;padding:0;margin:8px 0 0}
-.ratings-overview li{display:grid;gap:8px;grid-template-columns:minmax(9em,1fr) repeat(3,minmax(7em,1fr));padding:8px 0;border-top:1px solid #b6c6bf;align-items:center}
+.ratings-overview li{padding:16px 0;border-top:1px solid #b6c6bf}
+.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,202px),1fr));gap:10px;margin-top:8px}
+.metric{background:#f7f9f8;border:1px solid #d7e2df;border-radius:12px;padding:12px;display:grid;gap:10px}
+.metric-head,.metric-row{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:16px}
+.metric-row>span:first-child{width:3em}
+.metric-row>span:last-child{width:3em;text-align:right}
+.delta{font-weight:700;color:#173e37;background:#e0ece9;border-radius:8px;padding:3px 8px;font-variant-numeric:tabular-nums}
+.delta.missing{font-size:14px;background:transparent;color:#50635f}
+.inline-delta{font-size:15px;color:#284566}
 .rating-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rating-inputs label{display:grid;gap:4px;font-weight:650}
 .rating-inputs small{font-weight:400}
 .rating-inputs select{min-height:44px;width:100%;font:inherit;color:inherit;background:white;border:1px solid #76908a;border-radius:8px;padding:4px}
-.rating-display{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.rating-meter{display:inline-flex;gap:3px}
-.rating-meter i{width:8px;height:12px;border:1px solid #827e72;border-radius:2px;background:#fff}
+.rating-meter{display:grid;flex:1;grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}
+.rating-meter i{height:15px;border:1px solid #a3b4ae;border-radius:2px;background:white}
+.rating-meter.empty{height:1px;background:#c3cecb}
 .rating-importance .filled{background:#176051;border-color:#176051}
 .rating-satisfaction .filled{background:#a84d13;border-color:#a84d13}
 .rating-performance .filled{background:#3658a0;border-color:#3658a0}
-@media(max-width:700px){.rating-inputs,.ratings-overview li{grid-template-columns:1fr}.rating-display{justify-content:space-between}.ratings-overview li strong{grid-column:1/-1}}
+@media(max-width:700px){.rating-inputs{grid-template-columns:1fr}}
+
 
 .record-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+#views,#pager{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+#pager[hidden]{display:none}
+#views [aria-pressed=true]{background:#176051;color:white}
+#cards[data-size="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+#cards[data-size="4"] .scene{height:clamp(112px,calc(50vh - 235px),295px)}
+#cards[data-size="1"] .scene{height:clamp(230px,calc(100vh - 430px),540px)}
+#cards[data-size="1"] .card{font-size:26px}
+#cards[data-size="4"] .card{font-size:20px}
+
+#customDialog{width:min(92vw,550px);max-height:85vh;overflow:auto}
+#customDialog form,#customList{display:grid;gap:12px}
+#customDialog input{font:inherit;width:100%;padding:12px;border:1px solid #76908a;border-radius:10px}
+#customDialog footer,#customList div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#customList div{border-top:1px solid #cedbd6;padding-top:10px}
+#customList span{flex:1;min-width:7em}
+#customDialog,#cards,.review,.ratings-overview{overflow-wrap:anywhere}
+#customError{color:#993517}
+#customList:empty,#customError:empty{display:none}
+
+.dates{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}
+.dates input{display:block;min-height:46px;font:inherit;color:inherit;border:1px solid #76908a;border-radius:8px;background:white;padding:6px}
+.rating-inputs{padding:12px;border-radius:12px;background:#ecf6f1}
+.rating-inputs.follow{background:#eef2fc}
+.rating-inputs strong{grid-column:1/-1}
+#dateError{color:#913d12}
+
+#modeLabel{background:#dff3e8;color:#143e38;border-radius:20px;padding:5px 12px;font-weight:700}
+header h1{margin-right:auto}
+header nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#patientChoices{padding-left:1.5em;overflow-wrap:anywhere;font-size:19px;max-height:35vh;overflow:auto}
+#patientPrompt{font-size:20px}
+#patientDone{font-size:19px}
+#handoff p{margin-top:12px}
+#handoff strong{font-size:22px}
+#other[aria-pressed=true]{background:#d9efe5;border-color:#176051;box-shadow:inset 0 0 0 2px #176051}
 </style>
 </head>
 <body>
-<header><div><h1>くらしの目標カード</h1><button id="end" type="button" disabled>面談を終了</button></div></header>
+<header><div><h1>くらしの目標カード</h1><nav aria-label="面談の操作">
+<span id="modeLabel" role="status">療法士モード</span>
+<button id="modeSwitch" type="button">患者モードへ</button>
+<button id="end" type="button" disabled>面談を終了</button></nav></div></header>
 <main>
 <section id="choose" aria-labelledby="choose-title">
-<div class="intro"><h2 id="choose-title" tabindex="-1">やりたいことを選ぶ</h2><p>退院後にやってみたいことや、またやりたいことを選んでください。</p></div>
+<div class="intro"><h2 id="choose-title" tabindex="-1">やりたいことを選ぶ</h2><p id="staffPrompt">退院後にやってみたいことや、またやりたいことを選んでください。</p>
+<p id="patientPrompt" hidden>やりたいことの絵を押してください。いくつでも選べます。もう一度押すと選択を取り消せます。</p></div>
+<dialog id="customDialog" aria-labelledby="customTitle">
+<form id="customForm" autocomplete="off">
+<h3 id="customTitle">自分のカード</h3>
+<p>追加すると自動で選択されます。面談終了時に消去されます。氏名などは入力しないでください。</p>
+<label for="customName">やりたいこと（30文字以内）</label>
+<input id="customName" maxlength="30" placeholder="例：孫と公園でキャッチボールをする" autofocus>
+<p id="customError" role="alert"></p>
+<footer><button class="primary" id="customSave">追加して選択</button><button type="button" id="customClose">閉じる</button></footer>
+<div id="customList"></div>
+</form></dialog>
 <div class="filters" id="filters" role="group" aria-label="生活行為の分類"></div>
+<div id="customTools" style="text-align:center;margin-bottom:10px"><button id="customOpen">＋ 自分のカードを追加・編集</button></div>
+<div id="views" role="group" aria-label="カードの表示枚数">
+<button data-limit="0">通常表示</button><button data-limit="4">4枚ずつ</button><button data-limit="1">1枚ずつ</button></div>
+<div id="pager" hidden><button id="prevPage">‹ 前へ</button><strong id="position" role="status"></strong><button id="nextPage">次へ ›</button></div>
 <div class="grid" id="cards"></div>
-<div class="actions"><strong id="count" role="status"></strong><div><button id="other" type="button" aria-pressed="false">ほかに話したいこと</button><button id="review-button" type="button" class="primary" disabled>選んだことを話し合う</button></div></div>
+<div class="actions"><strong id="count" role="status"></strong><div><button id="other" type="button" aria-pressed="false">ほかに話したいこと</button><button id="review-button" type="button" class="primary" disabled>選んだことを話し合う</button><button class="primary" id="patientDone" type="button" hidden>選び終わった</button></div></div>
 </section>
 <section id="discuss" aria-labelledby="discuss-title" hidden>
 <div class="intro"><h2 id="discuss-title" tabindex="-1">選んだことを話し合う</h2><p>いちばんやりたいことから、どんな場面でやりたいかを話しましょう。</p></div>
@@ -87,8 +156,15 @@ dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-
 <p id="order-status" role="status"></p>
 </div>
 <section class="questions ratings-overview" aria-labelledby="ratings-title">
-<h3 id="ratings-title">重要度・満足度・実行度の一覧</h3>
-<p>ご本人の感じ方を、各カードで1〜10点から選びます。未評価の項目は空欄のままにできます。</p>
+<h3 id="ratings-title">初回評価と再評価の比較</h3>
+<p>各カードで1〜10点を選びます。初回は再評価欄を「未評価」のままにしてください。</p>
+<p>面談終了や再読み込みで入力内容は消えます。初回の記録をPDFなどで残し、再評価時に初回の点数を入力し直してください。</p>
+<div class="dates">
+<label>初回評価日（任意）<input type="date" id="firstDate" autocomplete="off"></label>
+<label>再評価日（任意）<input type="date" id="nextDate" autocomplete="off"></label>
+</div><small>評価日は選んだカードすべてに共通です。</small>
+<p id="dateError" role="status"></p>
+<p>変化量は「再評価 − 初回評価」です。両方に点数があるときだけ表示します。重要度の増減は、ご本人が今どんなことを大切にしているかを話し合う手がかりです。</p>
 <ul id="ratings-overview"></ul>
 </section>
 <div class="review" id="review"></div>
@@ -100,15 +176,25 @@ dialog form{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-
 <button id="copy" type="button" disabled>記録をコピー</button>
 <button id="create-pdf" type="button" disabled>PDFを作成</button>
 </div>
-<p>「PDFを作成」を押すと、面談記録をPDFファイルにできます。院内で許可された保存先を選んでください。</p>
+<p>再評価日または再評価の点数を入力すると、A4のPDFに初回と再評価のグラフ、変化量が並びます。院内で許可された保存先を選んでください。</p>
 <p id="copy-status" role="status"></p>
 </div>
 <div class="actions"><button id="back" type="button">カード選択に戻る</button></div>
 </section>
+<p id="offlineStatus" role="status" style="margin-top:16px;color:#425d59;font-size:15px">オフライン起動の準備中…</p>
 </main>
+<dialog id="handoff" aria-labelledby="handoffTitle">
+<strong id="handoffTitle">選んだこと</strong>
+<ul id="patientChoices"></ul>
+<p>選び終わったら、療法士に画面を渡してください。</p>
+<form method="dialog">
+<button value="continue" autofocus>選び直す</button>
+<button class="primary" value="staff">療法士モードに戻る</button>
+</form>
+</dialog>
 <dialog id="confirm" aria-labelledby="confirm-title">
 <strong id="confirm-title">面談を終了しますか？</strong>
-<p>選んだカードと入力した記録を消去し、最初の画面に戻ります。必要な記録は先に転記してください。</p>
+<p>追加したカード、選択内容、入力した記録を消去し、最初の画面に戻ります。必要な記録は先に転記してください。</p>
 <form method="dialog"><button value="cancel" autofocus>戻る</button><button class="primary" value="reset">消去して終了</button></form>
 </dialog>
 <script>
@@ -570,20 +656,138 @@ let orderConfirmed = false;
 let orderChanged = false;
 const confirmEnd = byId("confirm");
 
+let patientMode = false;
+function setPatientMode(enabled) {
+  patientMode = enabled;
+  for (const id of ["offlineStatus","end","customTools","review-button","staffPrompt"]) byId(id).hidden = enabled;
+  for (const id of ["patientDone","patientPrompt"]) byId(id).hidden = !enabled;
+  byId("modeLabel").textContent = enabled ? "患者モード" : "療法士モード";
+  byId("modeSwitch").textContent = enabled ? "療法士モードへ" : "患者モードへ";
+  // Returning to the selection screen keeps notes out of the handoff view.
+  byId("review").replaceChildren();
+  showDiscussion(false);
+}
+const handoff = byId("handoff");
+function showHandoff() {
+  const list = byId("patientChoices");
+  list.replaceChildren();
+  for (const card of selected) list.append(part("li","",card.label));
+  if (hasOther) list.append(part("li","",otherActivity.label));
+  if (!selected.size && !hasOther) list.append(part("li","","まだ選んでいません"));
+  handoff.returnValue = "continue";
+  handoff.showModal();
+}
+byId("modeSwitch").addEventListener("click", () => {
+  if (patientMode) showHandoff();
+  else setPatientMode(true);
+});
+byId("patientDone").addEventListener("click",showHandoff);
+handoff.addEventListener("close", () => {
+  byId("patientChoices").replaceChildren();
+  if (handoff.returnValue === "staff") setPatientMode(false);
+});
 function displayStatus() {
   const total = selected.size + Number(hasOther);
   byId("count").textContent = selected.size + "枚を選択中" + (hasOther ? " ＋ 自由に話す" : "");
   byId("other").setAttribute("aria-pressed", String(hasOther));
   byId("review-button").disabled = total === 0;
-  byId("end").disabled = total === 0 && records.size === 0;
+  byId("end").disabled = total === 0 && records.size === 0 && activities.length === originalCount && !byId("firstDate").value && !byId("nextDate").value;
 }
+const originalCount = activities.length;
+const customDialog = byId("customDialog"), customName = byId("customName");
+let editing = null;
+function prepareCustom(target = null) {
+  editing = target;
+  customName.value = target?.label ?? "";
+  byId("customSave").textContent = target ? "名前を変更" : "追加して選択";
+  byId("customError").textContent = "";
+  const list = byId("customList");
+  list.replaceChildren();
+  for (const card of activities.slice(originalCount)) {
+    const row = document.createElement("div"), name = document.createElement("span");
+    name.textContent = card.label;
+    row.append(name);
+    for (const action of ["編集","削除"]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = action;
+      btn.setAttribute("aria-label",card.label + "を" + action);
+      btn.onclick = () => {
+        if (action === "編集") {
+          prepareCustom(card);
+          customName.focus();
+          return;
+        }
+        if (!window.confirm("「" + card.label + "」とその評価・記録を削除しますか？")) return;
+        if (selected.delete(card)) orderConfirmed = false;
+        records.delete(card);
+        order = order.filter(a => a !== card);
+        activities.splice(activities.indexOf(card),1);
+        offset = 0;
+        prepareCustom();
+        renderCards();
+        displayStatus();
+        updateRecordText();
+        renderRatingsOverview();
+      };
+      row.append(btn);
+    }
+    list.append(row);
+  }
+}
+byId("customOpen").onclick = () => { prepareCustom(); customDialog.showModal(); };
+byId("customClose").onclick = () => customDialog.close();
+customDialog.onclose = () => { editing = null; customName.value = ""; byId("customList").replaceChildren(); };
+byId("customForm").onsubmit = event => {
+  event.preventDefault();
+  const label = customName.value.trim();
+  const error = byId("customError");
+  if (!label) { error.textContent = "やりたいことを入力してください。"; return; }
+  if ([...activities,otherActivity].some(a => a !== editing && a.label === label)) {
+    error.textContent = "同じ名前のカードがあります。別の名前にしてください。"; return;
+  }
+  const card = editing || {icon:otherActivity.icon, category:"自分のカード"};
+  card.label = label;
+  card.questions = ["「" + label + "」を、いつ、どこで、誰としたいですか？","まずどこまでできたらうれしいですか？ どんな手助けがあるとよいですか？"];
+  if (!editing) {
+    activities.push(card);
+    selected.add(card);
+    orderConfirmed = false;
+  }
+  category = "すべて";
+  offset = limit ? Math.floor(activities.indexOf(card)/limit)*limit : 0;
+  customDialog.close();
+  renderCards();
+  displayStatus();
+  const target = byId("cards").children[activities.indexOf(card)-offset];
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:"center"});
+};
+let limit = 0, offset = 0;
+for (const option of byId("views").children) {
+  option.onclick = () => {
+    limit = Number(option.dataset.limit);
+    offset = limit ? Math.floor(offset / limit) * limit : 0;
+    renderCards();
+  };
+}
+byId("prevPage").onclick = () => { offset -= limit; renderCards(); };
+byId("nextPage").onclick = () => { offset += limit; renderCards(); };
 function renderCards() {
   for (const button of byId("filters").children) {
     button.setAttribute("aria-pressed", String(button.textContent === category));
   }
   byId("cards").replaceChildren();
-  for (const activity of activities) {
-    if (category !== "すべて" && activity.category !== category) continue;
+  const items = activities.filter(a => category === "すべて" || a.category === category);
+  const end = Math.min(items.length, offset + (limit || items.length));
+  byId("cards").dataset.size = String(limit);
+  for (const option of byId("views").children)
+    option.setAttribute("aria-pressed", String(Number(option.dataset.limit) === limit));
+  byId("pager").hidden = !limit;
+  byId("prevPage").disabled = offset === 0;
+  byId("nextPage").disabled = end === items.length;
+  byId("position").textContent = (limit === 1 ? String(end) : (offset+1)+"〜"+end) + " / " + items.length + "枚";
+  for (const activity of items.slice(offset,end)) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "card";
@@ -624,6 +828,14 @@ function showDiscussion(show) {
   byId(show ? "discuss-title" : "choose-title").focus();
   window.scrollTo(0, 0);
 }
+function phaseName(follow) {
+  const date = byId(follow ? "nextDate" : "firstDate").value;
+  return (follow ? "再評価" : "初回評価") + (date ? "（" + date + "）" : "");
+}
+for (const id of ["firstDate","nextDate"]) byId(id).addEventListener("input", () => {
+  updateRecordText();
+  displayStatus();
+});
 function getRecordEntries() {
   const entries = [];
   for (const [index, activity] of order.entries()) {
@@ -633,44 +845,68 @@ function getRecordEntries() {
       .filter(([key]) => record?.[key].trim())
       .map(([key, label]) => label + "：" + record[key].trim());
     const scores = ratingFields.map(({key}) => record?.[key] ?? 0);
+    const followScores = ratingFields.map(({key}) => record?.follow?.[key] ?? 0);
     const title = orderConfirmed ? (index + 1) + "位 " + activity.label : activity.label;
-    if (lines.length || scores.some(Boolean) || orderConfirmed) entries.push({title, lines, scores});
+    if (lines.length || scores.some(Boolean) || followScores.some(Boolean) || orderConfirmed) entries.push({title, lines, scores, followScores});
   }
   return entries;
 }
 function updateRecordText() {
   const entries = getRecordEntries();
-  byId("record-text").value = entries.map(({title, lines, scores}) => {
-    const ratings = ratingFields.map(({label}, index) => label + "：" + scoreOptions[scores[index]]);
-    return [title, ...ratings, ...lines].join("\n");
+  const first = byId("firstDate").value, next = byId("nextDate").value;
+  const invalid = first && next && next < first;
+  byId("dateError").textContent = invalid ? "再評価日が初回評価日より前です。出力する前に日付を確認してください。" : "";
+  byId("record-text").value = invalid ? "" : entries.map(({title, lines, scores, followScores}) => {
+    const format = values => ratingFields.map(({label}, i) => label + "：" + scoreOptions[values[i]]).join("　");
+    const result = [title, phaseName(false), format(scores)];
+    if (followScores.some(Boolean) || next) result.push(phaseName(true), format(followScores));
+    const changes = ratingFields.map(({label},i) => {
+      const diff = scoreChange(scores[i],followScores[i]);
+      return diff ? label + "：" + diff : "";
+    }).filter(Boolean);
+    if (changes.length) result.push("変化量（再評価 − 初回評価）　" + changes.join("　"));
+    return [...result, ...lines].join("\n");
   }).join("\n\n");
-  byId("copy").disabled = entries.length === 0;
-  byId("create-pdf").disabled = entries.length === 0;
+  byId("copy").disabled = byId("create-pdf").disabled = !entries.length || Boolean(invalid);
   byId("copy-status").textContent = "";
+}
+function scoreChange(first, next) {
+  if (!first || !next) return null;
+  const diff = next - first;
+  return (diff > 0 ? "+" : "") + diff + "点";
+}
+function part(tag, cls, text) {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  return node;
 }
 function renderRatingsOverview() {
   const list = byId("ratings-overview");
   list.replaceChildren();
   for (const [index, activity] of order.entries()) {
+    const record = records.get(activity);
     const item = document.createElement("li");
-    const title = document.createElement("strong");
-    title.textContent = (orderConfirmed ? (index + 1) + "位 " : "") + activity.label;
-    item.append(title);
-    for (const {key, label} of ratingFields) {
-      const level = records.get(activity)?.[key] ?? 0;
-      const display = document.createElement("span");
-      display.className = "rating-display rating-" + key;
-      display.textContent = label + " " + scoreOptions[level];
-      const bar = document.createElement("span");
-      bar.className = "rating-meter";
-      bar.setAttribute("aria-hidden", "true");
-      for (let step = 1; step <= 10; step++) {
-        const segment = document.createElement("i");
-        if (step <= level) segment.className = "filled";
-        bar.append(segment);
+    const grid = part("div","comparison","");
+    item.append(part("strong","",(orderConfirmed ? (index + 1) + "位 " : "") + activity.label), grid);
+    for (const {key,label} of ratingFields) {
+      const first = record?.[key] ?? 0, next = record?.follow?.[key] ?? 0;
+      const change = scoreChange(first,next);
+      const metric = part("div","metric rating-" + key,"");
+      const header = part("div","metric-head","");
+      header.append(part("strong","",label), part("span",change ? "delta" : "delta missing",change ? "差 " + change : "差 —"));
+      metric.append(header);
+      for (const [phase,level] of [["初回",first],["再評価",next]]) {
+        const row = part("div","metric-row","");
+        const bar = part("span",level ? "rating-meter" : "rating-meter empty","");
+        bar.setAttribute("aria-hidden","true");
+        if (level) for (let step = 1; step <= 10; step++) {
+          bar.append(part("i",step <= level ? "filled" : "",""));
+        }
+        row.append(part("span","",phase),bar,part("span","",scoreOptions[level]));
+        metric.append(row);
       }
-      display.append(bar);
-      item.append(display);
+      grid.append(metric);
     }
     list.append(item);
   }
@@ -731,35 +967,55 @@ function appendReview(activity, index) {
     row.append(controls);
   }
   const record = records.get(activity) ?? {notes: "", goal: "", importance: 0, satisfaction: 0, performance: 0};
+  record.follow ??= {};
   function saveRecord() {
-    if (record.notes.trim() || record.goal.trim() || ratingFields.some(({key}) => record[key])) records.set(activity, record);
+    if (record.notes.trim() || record.goal.trim() || ratingFields.some(({key}) => record[key] || record.follow[key])) records.set(activity, record);
     else records.delete(activity);
     updateRecordText();
   }
+  const deltas = new Map();
+  for (const follow of [false,true]) {
+  const values = follow ? record.follow : record;
   const ratings = document.createElement("div");
-  ratings.className = "rating-inputs";
+  ratings.className = follow ? "rating-inputs follow" : "rating-inputs";
+  const phase = document.createElement("strong");
+  phase.textContent = follow ? "再評価" : "初回評価";
+  ratings.append(phase);
   for (const {key, label: fieldLabel, hint} of ratingFields) {
     const field = document.createElement("label");
     const description = document.createElement("small");
     description.textContent = hint;
     const select = document.createElement("select");
-    select.setAttribute("aria-label", label + "の" + fieldLabel + "（" + hint + "）");
+    select.setAttribute("aria-label", label + "の" + phase.textContent + "・" + fieldLabel + "（" + hint + "）");
     scoreOptions.forEach((option, level) => {
       const choice = document.createElement("option");
       choice.value = String(level);
       choice.textContent = option;
       select.append(choice);
     });
-    select.value = String(record[key]);
+    select.value = String(values[key] ?? 0);
     select.addEventListener("change", () => {
-      record[key] = Number(select.value);
+      values[key] = Number(select.value);
+      deltas.get(key)();
       saveRecord();
       renderRatingsOverview();
     });
     field.append(document.createTextNode(fieldLabel), description, select);
+    if (follow) {
+      const status = part("span","inline-delta","");
+      status.setAttribute("role","status");
+      const refresh = () => {
+        const change = scoreChange(record[key],record.follow[key]);
+        status.textContent = change ? "初回との差 " + change : "";
+      };
+      refresh();
+      deltas.set(key,refresh);
+      field.append(status);
+    }
     ratings.append(field);
   }
   row.append(ratings);
+  }
   for (const [key, fieldLabel] of recordFields) {
     const field = document.createElement("label");
     field.className = "record-field";
@@ -781,6 +1037,7 @@ for (const name of ["すべて", ...Object.keys(categories)]) {
   button.type = "button";
   button.textContent = name;
   button.addEventListener("click", () => {
+    offset = 0;
     category = name;
     renderCards();
   });
@@ -792,6 +1049,7 @@ byId("other").addEventListener("click", () => {
   displayStatus();
 });
 byId("review-button").addEventListener("click", () => {
+  if (patientMode) return;
   const reviewed = hasOther ? [...selected, otherActivity] : [...selected];
   order = order.filter(activity => reviewed.includes(activity));
   order.push(...reviewed.filter(activity => !order.includes(activity)));
@@ -818,66 +1076,100 @@ function makePdf(entries) {
   const pages = [];
   let y;
   function font(size, bold = false) {
-    ctx.font = (bold ? "bold " : "") + size + "px sans-serif";
+    ctx.font = (bold ? "bold " : "") + size + 'px "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", sans-serif';
+  }
+  const ink = "#143e38", muted = "#425d59";
+  const compare = Boolean(byId("nextDate").value) || entries.some(e => e.followScores.some(Boolean));
+  function text(value,x,baseline,size,bold=false,color=ink) {
+    font(size,bold);
+    ctx.fillStyle = color;
+    ctx.fillText(value,x,baseline);
+  }
+  function rect(x,top,w,h,color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x,top,w,h);
   }
   function beginPage() {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#173632";
-    font(36, true);
-    ctx.fillText("くらしの目標カード｜面談記録", 84, 105);
-    ctx.fillRect(84, 125, 1022, 2);
-    y = 181;
+    rect(0,0,1190,1684,"#fff");
+    rect(76,74,10,42,ink);
+    text("くらしの目標カード",104,109,38,true);
+    text(compare ? "面談記録　｜　評価の比較" : "面談記録　｜　初回評価",784,107,25,true);
+    text(phaseName(false),76,164,24);
+    if (compare) text(phaseName(true),598,164,24);
+    rect(76,189,1038,2,ink);
+    y = 219;
   }
   function finishPage() {
-    font(22);
-    ctx.fillText(String(pages.length + 1), 84, 1618);
-    pages.push(atob(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]));
+    rect(76,1558,1038,2,"#b6c6bf");
+    text(compare ? "各指標は1〜10点。変化量 ＝ 再評価 − 初回評価。未評価を含む場合は「—」で表示。" :
+      "各指標は1〜10点。点数が入力されていない項目は未評価です。",76,1605,20,false,muted);
+    text(String(pages.length + 1),1060,1605,22,true);
+    const image = canvas.toDataURL("image/jpeg",0.92);
+    if (!image.startsWith("data:image/jpeg")) throw new Error("PDF image unavailable");
+    pages.push(atob(image.split(",")[1]));
   }
-  function write(text, size, bold = false) {
-    font(size, bold);
-    for (const paragraph of text.split(/\r\n|\r|\n/)) {
+  function wrap(value,width,size,bold=false) {
+    font(size,bold);
+    const rows = [];
+    for (const paragraph of value.split(/\r\n|\r|\n/)) {
       let line = "";
-      const drawLine = () => {
-        if (y > 1535) {
-          finishPage();
-          beginPage();
-          font(size, bold);
-        }
-        ctx.fillText(line, 84, y);
-        y += size + 15;
-        line = "";
-      };
       for (const char of paragraph) {
-        if (line && ctx.measureText(line + char).width > 1022) drawLine();
+        if (line && ctx.measureText(line + char).width > width) {
+          rows.push(line);
+          line = "";
+        }
         line += char;
       }
-      drawLine();
+      rows.push(line);
     }
+    return rows;
+  }
+  function scoreBar(score,x,width,color) {
+    text(score ? score + "点" : "未評価",x,y+35,23,true,score ? ink : muted);
+    if (!score) return;
+    const unit = (width-80)/10;
+    for (let i=0;i<10;i++) rect(x+72+i*unit,y+17,unit-3,19,i<score ? color : "#dce5e3");
   }
   beginPage();
-  for (const {title, lines, scores} of entries) {
-    if (y > 1300) {
-      finishPage();
-      beginPage();
+  for (const {title,lines,scores,followScores} of entries) {
+    function heading(continued) {
+      const rows = wrap(title + (continued ? "（続き）" : ""),985,30,true);
+      const height = 22+rows.length*40;
+      rect(76,y,1038,height,"#e4f1ed");
+      rect(76,y,7,height,ink);
+      rows.forEach((row,i)=>text(row,100,y+41+i*40,30,true));
+      y += height;
     }
-    write(title, 31, true);
-    font(25, true);
-    ratingFields.forEach(({label, color}, index) => {
-      const score = scores[index];
-      ctx.fillStyle = "#173632";
-      ctx.fillText(label, 84, y);
-      ctx.fillText(score ? score + " / 10" : "未評価", 950, y);
-      for (let step = 0; step < 10; step++) {
-        ctx.fillStyle = step < score ? color : "#e1e6e5";
-        ctx.fillRect(235 + step * 68, y - 21, 62, 23);
+    const notes = lines.flatMap(line=>wrap(line,990,24));
+    const block = 22+wrap(title,985,30,true).length*40+48+3*54+12;
+    const full = block + notes.length*37;
+    const needed = full <= 1310 ? full : block + Math.min(2,notes.length)*37;
+    if (y + needed > 1529) { finishPage(); beginPage(); }
+    heading(false);
+    text("指標",100,y+33,22,true,muted);
+    text("初回評価",270,y+33,22,true,muted);
+    if (compare) {
+      text("再評価",606,y+33,22,true,muted);
+      text("変化量",960,y+33,22,true,muted);
+    }
+    y += 48;
+    ratingFields.forEach(({label,color},i)=>{
+      rect(76,y,1038,1,"#cddbd8");
+      text(label,100,y+35,24,true,color);
+      scoreBar(scores[i],270,compare ? 310 : 810,color);
+      if (compare) {
+        scoreBar(followScores[i],606,310,color);
+        text(scoreChange(scores[i],followScores[i]) ?? "—",960,y+35,25,true);
       }
-      y += 42;
+      y += 54;
     });
-    ctx.fillStyle = "#173632";
-    y += 8;
-    for (const line of lines) write(line, 26);
-    y += 24;
+    y += 12;
+    for (const line of notes) {
+      if (y+37 > 1529) { finishPage(); beginPage(); heading(true); y += 10; }
+      text(line,100,y+27,24);
+      y += 37;
+    }
+    y += 32;
   }
   finishPage();
 
@@ -958,12 +1250,17 @@ byId("end").addEventListener("click", () => {
 });
 confirmEnd.addEventListener("close", () => {
   if (confirmEnd.returnValue !== "reset") return;
+  if (patientMode) setPatientMode(false);
+  activities.length = originalCount;
+  prepareCustom();
+  byId("firstDate").value = byId("nextDate").value = "";
   selected.clear();
   records.clear();
   order = [];
   orderConfirmed = false;
   orderChanged = false;
   hasOther = false;
+  limit = offset = 0;
   category = "すべて";
   byId("review").replaceChildren();
   renderRatingsOverview();
@@ -974,6 +1271,48 @@ confirmEnd.addEventListener("close", () => {
 });
 renderCards();
 displayStatus();
+</script>
+<script>
+(() => {
+ const status = document.getElementById("offlineStatus");
+ const say = message => { status.textContent = message; };
+ if (!("serviceWorker" in navigator) || !window.isSecureContext || location.protocol==="file:") {
+   say("オフライン起動の準備には公開サイトを開いてください。");
+   return;
+ }
+ const sw = navigator.serviceWorker;
+ let registration;
+ function check(){
+   if (!registration) return;
+   const worker = registration.active;
+   if (!worker) return;
+   const channel = new MessageChannel();
+   channel.port1.onmessage = ({data})=>{
+     channel.port1.close();
+     if (!data.ready) say("オフライン準備未完了。面談後にオンラインで再度開いてください。");
+     else if (registration.waiting || data.build!==document.querySelector('meta[name="app-build"]').content)
+       say("更新あり。面談記録を保存し、面談終了後にアプリとタブを閉じて開き直してください。");
+     else say("オフライン起動の準備完了");
+   };
+   worker.postMessage("check",[channel.port2]);
+ }
+ sw.addEventListener("controllerchange",check);
+ window.addEventListener("pageshow",check);
+ sw.register("./sw.js",{scope:"./",updateViaCache:"none"}).then(reg=>{
+   registration=reg;
+   function watch(){
+     const worker=reg.installing;
+     if(!worker) return;
+     worker.addEventListener("statechange",()=>{
+       if(worker.state==="redundant" && !reg.active) say("準備に失敗しました。面談後に通信環境を確認して開き直してください。");
+       if(worker.state==="installed" || worker.state==="activated") check();
+     });
+   }
+   watch();
+   reg.addEventListener("updatefound",watch);
+   return sw.ready.then(check);
+ }).catch(()=>say("オフライン起動の準備ができませんでした。"));
+})();
 </script>
 </body>
 </html>
